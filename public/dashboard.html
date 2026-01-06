@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manager Dashboard | Jillimay</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="header">
+    <h1>Jillimay Warehouse</h1>
+    <p>Manager Dashboard</p>
+  </div>
+
+  <div class="container wide">
+    <div class="dashboard-header">
+      <div class="filter-buttons">
+        <button class="filter-btn active" data-filter="today">Today</button>
+        <button class="filter-btn" data-filter="all">All Time</button>
+      </div>
+      <div class="stats" id="stats">
+        <span id="waiting-count">0 waiting</span> |
+        <span id="loading-count">0 loading</span> |
+        <span id="complete-count">0 complete</span>
+      </div>
+      <a href="/api/export" class="btn btn-small" style="background: #666; color: white;">Export CSV</a>
+    </div>
+
+    <div id="checkins-list">
+      <!-- Check-in cards will be loaded here -->
+    </div>
+
+    <p class="refresh-info">Auto-refreshes every 30 seconds | <a href="#" onclick="loadCheckins(); return false;">Refresh Now</a></p>
+  </div>
+
+  <script>
+    let currentFilter = 'today';
+
+    // Load check-ins from server
+    async function loadCheckins() {
+      try {
+        const endpoint = currentFilter === 'today' ? '/api/checkins/today' : '/api/checkins';
+        const response = await fetch(endpoint);
+        const checkins = await response.json();
+
+        renderCheckins(checkins);
+        updateStats(checkins);
+      } catch (error) {
+        console.error('Error loading check-ins:', error);
+      }
+    }
+
+    // Render check-in cards
+    function renderCheckins(checkins) {
+      const container = document.getElementById('checkins-list');
+
+      if (checkins.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <h3>No check-ins ${currentFilter === 'today' ? 'today' : 'yet'}</h3>
+            <p>Waiting for drivers to check in...</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = checkins.map(checkin => `
+        <div class="checkin-card ${checkin.status}">
+          <div class="card-header">
+            <div class="carrier-name">${escapeHtml(checkin.carrier)}</div>
+            <span class="status-badge ${checkin.status}">${checkin.status}</span>
+          </div>
+
+          <div class="card-details">
+            <div class="detail-item">
+              <span class="detail-label">Customer</span>
+              <span class="detail-value">${escapeHtml(checkin.customer)}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Driver Phone</span>
+              <span class="detail-value">${escapeHtml(checkin.driver_phone)}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">In Time</span>
+              <span class="detail-value">${formatTime(checkin.in_time)}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Appt. Time</span>
+              <span class="detail-value">${checkin.appt_time ? formatTime(checkin.appt_time) : '-'}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label"># of Pallets</span>
+              <span class="detail-value">${escapeHtml(checkin.num_pallets) || '0'}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Pick-up #</span>
+              <span class="detail-value">${escapeHtml(checkin.pickup_number)}</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Destination</span>
+              <span class="detail-value">${escapeHtml(checkin.destination)}</span>
+            </div>
+            ${checkin.door_number ? `
+            <div class="detail-item">
+              <span class="detail-label">Door #</span>
+              <span class="detail-value"><strong>${escapeHtml(checkin.door_number)}</strong></span>
+            </div>
+            ` : ''}
+            ${checkin.operator ? `
+            <div class="detail-item">
+              <span class="detail-label">Operator</span>
+              <span class="detail-value">${escapeHtml(checkin.operator)}</span>
+            </div>
+            ` : ''}
+            ${checkin.start_time ? `
+            <div class="detail-item">
+              <span class="detail-label">Start Time</span>
+              <span class="detail-value">${formatTime(checkin.start_time)}</span>
+            </div>
+            ` : ''}
+            ${checkin.out_time ? `
+            <div class="detail-item">
+              <span class="detail-label">Out Time</span>
+              <span class="detail-value">${formatTime(checkin.out_time)}</span>
+            </div>
+            ` : ''}
+          </div>
+
+          <div class="card-actions">
+            ${checkin.status === 'waiting' ? `
+              <div class="inline-form">
+                <input type="text" id="door-${checkin.id}" placeholder="Door #" style="width: 80px;">
+                <button class="btn btn-warning btn-small" onclick="assignDoor(${checkin.id})">Assign Door & Start</button>
+              </div>
+            ` : ''}
+
+            ${checkin.status === 'loading' ? `
+              <div class="inline-form">
+                <input type="text" id="operator-${checkin.id}" placeholder="Operator name">
+                <button class="btn btn-success btn-small" onclick="markComplete(${checkin.id})">Mark Complete</button>
+              </div>
+            ` : ''}
+
+            ${checkin.status === 'complete' ? `
+              <span style="color: #38a169; font-weight: 600;">Complete - Loaded by ${escapeHtml(checkin.operator || 'Unknown')} | Out: ${formatTime(checkin.out_time)}</span>
+            ` : ''}
+
+            <button class="btn btn-danger btn-small" onclick="deleteCheckin(${checkin.id})" style="margin-left: auto;">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Update stats counts
+    function updateStats(checkins) {
+      const waiting = checkins.filter(c => c.status === 'waiting').length;
+      const loading = checkins.filter(c => c.status === 'loading').length;
+      const complete = checkins.filter(c => c.status === 'complete').length;
+
+      document.getElementById('waiting-count').textContent = `${waiting} waiting`;
+      document.getElementById('loading-count').textContent = `${loading} loading`;
+      document.getElementById('complete-count').textContent = `${complete} complete`;
+    }
+
+    // Get current time in HH:MM format
+    function getCurrentTime() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      return `${hours}:${minutes}`;
+    }
+
+    // Assign door and start loading
+    async function assignDoor(id) {
+      const doorInput = document.getElementById(`door-${id}`);
+      const door_number = doorInput.value.trim();
+
+      if (!door_number) {
+        alert('Please enter a door number');
+        return;
+      }
+
+      await updateCheckin(id, {
+        door_number,
+        start_time: getCurrentTime(),
+        status: 'loading'
+      });
+    }
+
+    // Mark as complete
+    async function markComplete(id) {
+      const operatorInput = document.getElementById(`operator-${id}`);
+      const operator = operatorInput.value.trim();
+
+      if (!operator) {
+        alert('Please enter the operator name who loaded the truck');
+        return;
+      }
+
+      await updateCheckin(id, {
+        operator,
+        out_time: getCurrentTime(),
+        status: 'complete'
+      });
+    }
+
+    // Update check-in on server
+    async function updateCheckin(id, data) {
+      try {
+        const response = await fetch(`/api/checkins/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          loadCheckins();
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error updating. Please try again.');
+        console.error(error);
+      }
+    }
+
+    // Delete check-in
+    async function deleteCheckin(id) {
+      if (!confirm('Are you sure you want to delete this check-in?')) return;
+
+      try {
+        const response = await fetch(`/api/checkins/${id}`, {
+          method: 'DELETE'
+        });
+
+        const result = await response.json();
+        if (result.success) {
+          loadCheckins();
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error deleting. Please try again.');
+        console.error(error);
+      }
+    }
+
+    // Format time for display
+    function formatTime(time) {
+      if (!time) return '';
+      const [hours, minutes] = time.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    // Escape HTML to prevent XSS
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Filter button handling
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        currentFilter = this.dataset.filter;
+        loadCheckins();
+      });
+    });
+
+    // Initial load
+    loadCheckins();
+
+    // Auto-refresh every 30 seconds
+    setInterval(loadCheckins, 30000);
+  </script>
+</body>
+</html>

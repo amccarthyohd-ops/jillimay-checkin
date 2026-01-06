@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driver Check-In | Jillimay</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="header">
+    <h1>Jillimay Warehouse</h1>
+    <p>Driver Check-In</p>
+  </div>
+
+  <div class="container">
+    <!-- Check-in Form -->
+    <form id="checkin-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="date">Date</label>
+          <input type="date" id="date" name="date" required readonly>
+        </div>
+        <div class="form-group">
+          <label for="in_time">In Time</label>
+          <input type="time" id="in_time" name="in_time" required readonly>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="carrier">Carrier</label>
+        <input type="text" id="carrier" name="carrier" placeholder="Enter carrier name" required>
+      </div>
+
+      <div class="form-group">
+        <label for="customer">Customer</label>
+        <input type="text" id="customer" name="customer" placeholder="Enter customer name" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="num_pallets"># of Pallets</label>
+          <input type="number" id="num_pallets" name="num_pallets" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label for="appt_time">Appt. Time</label>
+          <input type="time" id="appt_time" name="appt_time">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="destination">Destination</label>
+        <input type="text" id="destination" name="destination" placeholder="City, State" required>
+      </div>
+
+      <div class="form-group">
+        <label for="pickup_number">Pick-up Number</label>
+        <input type="text" id="pickup_number" name="pickup_number" placeholder="284..., 183..., R31..., D31..." required>
+        <p class="hint">Standard: starts with 284, 183 | Flatbed: starts with R31 or D31</p>
+      </div>
+
+      <div class="form-group">
+        <label for="driver_phone">Driver Phone #</label>
+        <input type="tel" id="driver_phone" name="driver_phone" placeholder="(555) 123-4567" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Check In</button>
+    </form>
+
+    <!-- Success Message (shown after submit) -->
+    <div class="success-message" id="success-message">
+      <div class="checkmark">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h2>Check-In Complete!</h2>
+      <p>Please wait in the parking area. You will be directed to a bay door shortly.</p>
+      <button class="btn btn-primary" onclick="resetForm()">New Check-In</button>
+    </div>
+  </div>
+
+  <script>
+    // Auto-fill date and time
+    function setDateTime() {
+      const now = new Date();
+
+      // Set date (YYYY-MM-DD format)
+      const date = now.toISOString().split('T')[0];
+      document.getElementById('date').value = date;
+
+      // Set time (HH:MM format)
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('in_time').value = `${hours}:${minutes}`;
+    }
+
+    // Format phone number as user types
+    document.getElementById('driver_phone').addEventListener('input', function(e) {
+      let value = e.target.value.replace(/\D/g, '');
+      if (value.length >= 6) {
+        value = `(${value.slice(0,3)}) ${value.slice(3,6)}-${value.slice(6,10)}`;
+      } else if (value.length >= 3) {
+        value = `(${value.slice(0,3)}) ${value.slice(3)}`;
+      }
+      e.target.value = value;
+    });
+
+    // Handle form submission
+    document.getElementById('checkin-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+
+      const formData = {
+        date: document.getElementById('date').value,
+        in_time: document.getElementById('in_time').value,
+        carrier: document.getElementById('carrier').value,
+        customer: document.getElementById('customer').value,
+        num_pallets: document.getElementById('num_pallets').value || '0',
+        appt_time: document.getElementById('appt_time').value || '',
+        destination: document.getElementById('destination').value,
+        pickup_number: document.getElementById('pickup_number').value,
+        driver_phone: document.getElementById('driver_phone').value
+      };
+
+      try {
+        const response = await fetch('/api/checkins', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formData)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          // Show success message
+          document.getElementById('checkin-form').style.display = 'none';
+          document.getElementById('success-message').classList.add('show');
+        } else {
+          alert('Error: ' + result.error);
+        }
+      } catch (error) {
+        alert('Error submitting form. Please try again.');
+        console.error(error);
+      }
+    });
+
+    // Reset form for new check-in
+    function resetForm() {
+      document.getElementById('checkin-form').reset();
+      document.getElementById('checkin-form').style.display = 'block';
+      document.getElementById('success-message').classList.remove('show');
+      setDateTime();
+    }
+
+    // Initialize
+    setDateTime();
+    // Update time every minute
+    setInterval(setDateTime, 60000);
+  </script>
+</body>
+</html>

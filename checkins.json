@@ -1,0 +1,59 @@
+{
+  "checkins": [
+    {
+      "id": 1,
+      "date": "2026-01-06",
+      "carrier": "Fedex",
+      "customer": "Arielle McCarthy-test",
+      "num_pallets": "2",
+      "destination": "tampa florida",
+      "appt_time": "13:46",
+      "pickup_number": "284",
+      "driver_phone": "(111) 111-1111",
+      "in_time": "12:43",
+      "door_number": "4",
+      "operator": "david",
+      "start_time": "12:46",
+      "out_time": "12:46",
+      "status": "complete",
+      "created_at": "2026-01-06T17:44:11.587Z"
+    },
+    {
+      "id": 2,
+      "date": "2026-01-06",
+      "carrier": "UPS",
+      "customer": "paper rolls",
+      "num_pallets": "2",
+      "destination": "philadelphia, pa",
+      "appt_time": "16:08",
+      "pickup_number": "183",
+      "driver_phone": "(111) 111-1112",
+      "in_time": "13:04",
+      "door_number": "6",
+      "operator": "David V",
+      "start_time": "13:05",
+      "out_time": "13:05",
+      "status": "complete",
+      "created_at": "2026-01-06T18:04:48.969Z"
+    },
+    {
+      "id": 3,
+      "date": "2026-01-06",
+      "carrier": "usps",
+      "customer": "test",
+      "num_pallets": "1",
+      "destination": "tampa florida",
+      "appt_time": "",
+      "pickup_number": "284",
+      "driver_phone": "(111) 111-115",
+      "in_time": "13:48",
+      "door_number": "4",
+      "operator": "david",
+      "start_time": "13:48",
+      "out_time": "13:49",
+      "status": "complete",
+      "created_at": "2026-01-06T18:48:38.922Z"
+    }
+  ],
+  "nextId": 4
+}
